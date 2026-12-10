@@ -1,0 +1,21 @@
+require('dotenv').config()
+const { createPool } = require('../config/db')
+
+async function checkDatabase() {
+  if (!process.env.DATABASE_URL) {
+    throw new Error('DATABASE_URL is missing. Create server/.env from .env.example first.')
+  }
+  const pool = createPool(process.env.DATABASE_URL)
+  try {
+    const { rows } = await pool.query('SELECT current_database() AS database, current_user AS db_user')
+    if (rows[0].database !== 'lets_chat_db') throw new Error(`Connected to \"${rows[0].database}\", not \"lets_chat_db\".`)
+    console.log(`Database connection verified: ${rows[0].database} as ${rows[0].db_user}`)
+  } finally {
+    await pool.end()
+  }
+}
+
+checkDatabase().catch((error) => {
+  console.error(`Database connection failed: ${error.message}`)
+  process.exitCode = 1
+})
