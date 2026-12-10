@@ -8,7 +8,8 @@ async function checkDatabase() {
   const pool = createPool(process.env.DATABASE_URL)
   try {
     const { rows } = await pool.query('SELECT current_database() AS database, current_user AS db_user')
-    if (rows[0].database !== 'lets_chat_db') throw new Error(`Connected to \"${rows[0].database}\", not \"lets_chat_db\".`)
+    const expectedDatabase = process.env.DATABASE_NAME
+    if (expectedDatabase && rows[0].database !== expectedDatabase) throw new Error(`Connected to \"${rows[0].database}\", not \"${expectedDatabase}\".`)
     console.log(`Database connection verified: ${rows[0].database} as ${rows[0].db_user}`)
   } finally {
     await pool.end()

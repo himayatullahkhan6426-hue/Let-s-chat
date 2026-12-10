@@ -10,9 +10,17 @@ const createConversationController = require('./controllers/conversationControll
 
 function createApp({ pool, env }) {
   const app = express()
+  const allowedOrigins = env.clientOrigin.split(',').map((origin) => origin.trim())
+  if (env.nodeEnv === 'development') allowedOrigins.push('http://localhost:5173')
   app.set('trust proxy', 1)
   app.use(helmet())
-  app.use(cors({ origin: env.clientOrigin, credentials: true }))
+  app.use(cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
+      return callback(new Error('Origin is not allowed by CORS.'))
+    },
+    credentials: true,
+  }))
   app.use(express.json({ limit: '1mb' }))
   app.get('/api/health', async (req, res) => {
     await pool.query('SELECT 1')
