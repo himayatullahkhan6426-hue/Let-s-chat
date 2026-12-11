@@ -5,7 +5,13 @@ async function checkDatabase() {
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL is missing. Create server/.env from .env.example first.')
   }
-  const pool = createPool(process.env.DATABASE_URL)
+  const env = {
+    databaseUrl: process.env.DATABASE_URL,
+    nodeEnv: process.env.NODE_ENV || 'development',
+    databaseSslCa: process.env.DATABASE_SSL_CA,
+    databaseSslCaPath: process.env.DATABASE_SSL_CA_PATH,
+  }
+  const pool = createPool(env)
   try {
     const { rows } = await pool.query('SELECT current_database() AS database, current_user AS db_user')
     const expectedDatabase = process.env.DATABASE_NAME

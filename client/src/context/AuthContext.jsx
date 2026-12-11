@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import api, { setAccessToken } from '../services/api'
+import { connectSocket, disconnectSocket } from '../services/socket'
 
 const AuthContext = createContext(null)
 
@@ -9,7 +10,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     api.post('/auth/refresh')
-      .then(({ data }) => { setAccessToken(data.accessToken); setUser(data.user) })
+      .then(({ data }) => { setAccessToken(data.accessToken); connectSocket(data.accessToken); setUser(data.user) })
       .catch(() => setAccessToken(null))
       .finally(() => setLoading(false))
   }, [])
@@ -17,17 +18,19 @@ export function AuthProvider({ children }) {
   const login = async (identity, password) => {
     const { data } = await api.post('/auth/login', { identity, password })
     setAccessToken(data.accessToken)
+    connectSocket(data.accessToken)
     setUser(data.user)
     return data.user
   }
   const register = async (details) => {
     const { data } = await api.post('/auth/register', details)
     setAccessToken(data.accessToken)
+    connectSocket(data.accessToken)
     setUser(data.user)
     return data.user
   }
   const logout = async () => {
-    try { await api.post('/auth/logout') } finally { setAccessToken(null); setUser(null) }
+    try { await api.post('/auth/logout') } finally { disconnectSocket(); setAccessToken(null); setUser(null) }
   }
 
   return <AuthContext.Provider value={{ user, loading, login, register, logout, setUser }}>{children}</AuthContext.Provider>

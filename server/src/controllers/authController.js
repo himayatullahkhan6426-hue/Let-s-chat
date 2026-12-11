@@ -12,7 +12,13 @@ function createAuthController({ pool, env }) {
     const refreshToken = createRefreshToken(user, env)
     const expiresAt = new Date(Date.now() + env.refreshDays * 86400000)
     await pool.query('INSERT INTO user_sessions (user_id, refresh_token_hash, user_agent, ip_address, expires_at) VALUES ($1, $2, $3, $4, $5)', [user.id, hashToken(refreshToken), req.get('user-agent') || null, req.ip, expiresAt])
-    res.cookie('refresh_token', refreshToken, { httpOnly: true, secure: env.nodeEnv === 'production', sameSite: 'lax', expires: expiresAt, path: '/api/auth' })
+    res.cookie('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: env.nodeEnv === 'production',
+      sameSite: env.nodeEnv === 'production' ? 'none' : 'lax',
+      expires: expiresAt,
+      path: '/api/auth',
+    })
     return { accessToken: createAccessToken(user, env), user: publicUser(user) }
   }
 

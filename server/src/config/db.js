@@ -2,23 +2,37 @@
 const { Pool } = require('pg')
 const fs = require('fs')
 
-function createPool(connectionString) {
-  const databaseUrl = new URL(connectionString)
+function createPool(env) {
+  const databaseUrl = new URL(env.databaseUrl)
 
+  // Remove SSL parameters from URL; configure SSL below.
   databaseUrl.searchParams.delete('sslmode')
   databaseUrl.searchParams.delete('sslrootcert')
 
-  const isProduction = process.env.NODE_ENV === 'production'
+  const ca =
+    env.databaseSslCa ||
+    (env.databaseSslCaPath
+      ? fs.readFileSync(env.databaseSslCaPath, 'utf8')
+      : null)
+
+  if (env.nodeEnv === 'production' && !ca) {
+    throw new Error(
+      'DATABASE_SSL_CA_PATH or DATABASE_SSL_CA is required in production.'
+    )
+  }
 
   return new Pool({
     connectionString: databaseUrl.toString(),
 
-    ssl: isProduction
+    // Aiven requires SSL in both development and production.
+    ssl: ca
       ? {
-          ca: fs.readFileSync('/etc/secrets/ca.pem', 'utf8'),
+          ca,
           rejectUnauthorized: true,
         }
-      : false,
+      : {
+          rejectUnauthorized: false,
+        },
 
     max: 10,
     idleTimeoutMillis: 30000,
