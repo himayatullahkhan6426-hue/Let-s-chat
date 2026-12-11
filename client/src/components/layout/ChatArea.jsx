@@ -44,7 +44,7 @@ const initialMessages = [
 function ChatArea({ selectedChat, onBack }) {
   const [messages, setMessages] = useState(initialMessages)
 
-  const handleSendMessage = text => {
+  const handleSendMessage = (text) => {
     const newMessage = {
       id: Date.now(),
       sender: 'me',
@@ -59,35 +59,33 @@ function ChatArea({ selectedChat, onBack }) {
     setMessages(previous => [...previous, newMessage])
   }
 
-  if (!selectedChat) {
-    return (
-      <div className="welcome-screen">
-        <div className="welcome-icon">
-          <MessageCircle size={55} />
-        </div>
-
-        <h2>Welcome to Let's Chat</h2>
-
-        <p>
-          Select a conversation and start connecting
-          with your friends.
-        </p>
-      </div>
-    )
-  }
-
   return (
     <main className="chat-area">
+      {selectedChat ? (
+        <>
+          <ChatHeader
+            chat={selectedChat}
+            onBack={onBack}
+          />
 
-      <ChatHeader
-        chat={selectedChat}
-        onBack={onBack}
-      />
+          <MessageList messages={messages} />
 
-      <MessageList messages={messages} />
+          <MessageInput onSendMessage={handleSendMessage} />
+        </>
+      ) : (
+        <div className="welcome-screen">
+          <div className="welcome-icon">
+            <MessageCircle size={55} />
+          </div>
 
-      <MessageInput onSendMessage={handleSendMessage} />
+          <h2>Welcome to Let's Chat</h2>
 
+          <p>
+            Select a conversation and start connecting
+            with your friends.
+          </p>
+        </div>
+      )}
     </main>
   )
 }
