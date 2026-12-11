@@ -1,83 +1,91 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
+import api from '../../services/api'
 import ChatItem from './ChatItem'
 
-const sampleChats = [
-  {
-    id: 1,
-    name: 'Ali Khan',
-    lastMessage: 'See you tomorrow!',
-    time: '10:45 AM',
-    unread: 2,
-    online: true,
-    sent: false,
-    pinned: true
-  },
-  {
-    id: 2,
-    name: 'Software Developers',
-    lastMessage: 'Ahmed: Project is ready.',
-    time: '09:30 AM',
-    unread: 5,
-    online: false,
-    sent: false,
-    pinned: true
-  },
-  {
-    id: 3,
-    name: 'Ahmad Ullah',
-    lastMessage: 'Thanks for your help.',
-    time: 'Yesterday',
-    unread: 0,
-    online: true,
-    sent: true,
-    pinned: false
-  },
-  {
-    id: 4,
-    name: 'Usman Khan',
-    lastMessage: 'Send me the documents.',
-    time: 'Yesterday',
-    unread: 0,
-    online: false,
-    sent: false,
-    pinned: false
-  },
-  {
-    id: 5,
-    name: 'Family Group',
-    lastMessage: 'Mom: Take care everyone.',
-    time: 'Monday',
-    unread: 0,
-    online: false,
-    sent: false,
-    pinned: false
-  }
-]
-
 function ChatList({ selectedChat, onSelectChat }) {
+  const [conversations, setConversations] = useState([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    const loadConversations = async () => {
+      try {
+        const { data } = await api.get('/conversations')
+
+        if (active) {
+          setConversations(data.conversations || [])
+          setError('')
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || 'Unable to load conversations.')
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadConversations()
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const filteredChats = useMemo(() => {
-    return sampleChats.filter(chat => {
-      const matchesSearch = chat.name
-        .toLowerCase()
-        .includes(search.toLowerCase())
+    return conversations
+      .map(conversation => {
+        const otherMember = conversation.members?.find(
+          member => member.id !== conversation.currentUserId
+        )
 
-      const matchesFilter =
-        filter === 'all' ||
-        (filter === 'unread' && chat.unread > 0) ||
-        (filter === 'groups' && chat.name.includes('Group'))
+        const sender = conversation.lastMessage?.sender
 
-      return matchesSearch && matchesFilter
-    })
-  }, [search, filter])
+        return {
+          ...conversation,
+          name: conversation.title || otherMember?.displayName || otherMember?.username || 'Unknown user',
+          avatar: conversation.avatarUrl || otherMember?.avatarUrl,
+          online: otherMember?.isOnline || false,
+          lastMessage: conversation.lastMessage?.content || 'No messages yet',
+          time: conversation.lastMessage?.createdAt
+            ? new Date(conversation.lastMessage.createdAt).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit'
+              })
+            : '',
+          unread: conversation.unreadCount || 0,
+          sent: Boolean(sender && sender.id === conversation.currentUserId),
+          pinned: false
+        }
+      })
+      .filter(chat => {
+        const matchesSearch = chat.name
+          .toLowerCase()
+          .includes(search.toLowerCase())
+
+        const matchesFilter =
+          filter === 'all' ||
+          (filter === 'unread' && chat.unread > 0) ||
+          (filter === 'groups' && chat.type === 'group')
+
+        return matchesSearch && matchesFilter
+      })
+  }, [conversations, search, filter])
+
+  if (loading) {
+    return <div className="sidebar-empty">Loading conversations...</div>
+  }
 
   return (
     <div className="chat-list-container">
       <div className="search-box">
-        <span>⌕</span>
+        <Search size={17} />
         <input
           type="text"
           placeholder="Search conversations..."
@@ -99,7 +107,9 @@ function ChatList({ selectedChat, onSelectChat }) {
       </div>
 
       <div className="chat-list">
-        {filteredChats.length > 0 ? (
+        {error ? (
+          <p className="empty-chats">{error}</p>
+        ) : filteredChats.length > 0 ? (
           filteredChats.map(chat => (
             <ChatItem
               key={chat.id}
@@ -109,7 +119,7 @@ function ChatList({ selectedChat, onSelectChat }) {
             />
           ))
         ) : (
-          <p className="empty-chats">No conversations found.</p>
+          <p className="empty-chats">No conversations yet.</p>
         )}
       </div>
     </div>

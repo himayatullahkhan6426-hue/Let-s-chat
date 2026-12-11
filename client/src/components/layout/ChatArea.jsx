@@ -1,62 +1,123 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
+
+import api from '../../services/api'
+import { getSocket } from '../../services/socket'
 
 import ChatHeader from '../chat/ChatHeader'
 import MessageList from '../chat/MessageList'
 import MessageInput from '../chat/MessageInput'
 
-const initialMessages = [
-  {
-    id: 1,
-    sender: 'them',
-    text: 'Hey! How are you doing?',
-    time: '10:30 AM'
-  },
-  {
-    id: 2,
-    sender: 'me',
-    text: "I'm doing great! How about you?",
-    time: '10:32 AM',
-    read: true
-  },
-  {
-    id: 3,
-    sender: 'them',
-    text: "I'm good too. What are you working on?",
-    time: '10:35 AM'
-  },
-  {
-    id: 4,
-    sender: 'me',
-    text: "I'm building an amazing messaging application called Let's Chat!",
-    time: '10:38 AM',
-    read: true
-  },
-  {
-    id: 5,
-    sender: 'them',
-    text: "That's awesome! Can't wait to see it.",
-    time: '10:40 AM'
+function formatMessage(message, currentUserId) {
+  return {
+    id: message.id,
+    sender:
+      message.sender?.id === currentUserId ? 'me' : 'them',
+    text: message.content || '',
+    time: new Date(message.createdAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit'
+    }),
+    read: false
   }
-]
+}
 
 function ChatArea({ selectedChat, onBack }) {
-  const [messages, setMessages] = useState(initialMessages)
+  const [messages, setMessages] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
-  const handleSendMessage = (text) => {
-    const newMessage = {
-      id: Date.now(),
-      sender: 'me',
-      text,
-      time: new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit'
-      }),
-      read: false
+  const conversationId = selectedChat?.id
+  const currentUserId = selectedChat?.currentUserId
+
+  useEffect(() => {
+    if (!conversationId) {
+      setMessages([])
+      setError('')
+      return
     }
 
-    setMessages(previous => [...previous, newMessage])
+    let active = true
+    const socket = getSocket()
+
+    setMessages([])
+    setLoading(true)
+    setError('')
+
+    const handleNewMessage = (message) => {
+      if (!active || message.conversationId !== conversationId) return
+
+      const formatted = formatMessage(message, currentUserId)
+
+      setMessages(previous => {
+        if (previous.some(item => item.id === formatted.id)) {
+          return previous
+        }
+
+        return [...previous, formatted]
+      })
+    }
+
+    socket?.on('message:new', handleNewMessage)
+
+    const loadMessages = async () => {
+      try {
+        const { data } = await api.get(
+          `/conversations/${conversationId}/messages`
+        )
+
+        if (active) {
+          setMessages(
+            (data.messages || []).map(message =>
+              formatMessage(message, currentUserId)
+            )
+          )
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message || 'Unable to load messages.'
+          )
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    loadMessages()
+
+    return () => {
+      active = false
+      socket?.off('message:new', handleNewMessage)
+    }
+  }, [conversationId, currentUserId])
+
+  const handleSendMessage = async (text) => {
+    if (!conversationId) return
+
+    try {
+      const { data } = await api.post(
+        `/conversations/${conversationId}/messages`,
+        { content: text }
+      )
+
+      const formatted = formatMessage(data.message, currentUserId)
+
+      setMessages(previous => {
+        if (previous.some(item => item.id === formatted.id)) {
+          return previous
+        }
+
+        return [...previous, formatted]
+      })
+
+      setError('')
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'Message could not be sent.'
+      )
+    }
   }
 
   return (
@@ -68,7 +129,21 @@ function ChatArea({ selectedChat, onBack }) {
             onBack={onBack}
           />
 
-          <MessageList messages={messages} />
+          {loading ? (
+            <div className="welcome-screen">
+              <p>Loading messages...</p>
+            </div>
+          ) : (
+            <>
+              {error && (
+                <div className="sidebar-empty">
+                  {error}
+                </div>
+              )}
+
+              <MessageList messages={messages} />
+            </>
+          )}
 
           <MessageInput onSendMessage={handleSendMessage} />
         </>
