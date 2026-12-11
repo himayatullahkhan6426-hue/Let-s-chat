@@ -1,0 +1,51 @@
+
+:root {
+  /* Brand */
+  --primary: #16a36a;
+  --primary-hover: #128653;
+  --primary-light: #e6f6ee;
+
+  /* Light Theme */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f7f6;
+  --bg-tertiary: #edf1ef;
+
+  --text-primary: #17221c;
+  --text-secondary: #66736b;
+  --text-muted: #929c95;
+
+  --border: #e5eae7;
+
+  --message-sent: #d9fdd3;
+  --message-received: #ffffff;
+
+  --sidebar-width: 380px;
+  --header-height: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="dark"] {
+  --primary: #20b978;
+  --primary-hover: #16a36a;
+  --primary-light: #183b2c;
+
+  --bg-primary: #111b21;
+  --bg-secondary: #202c33;
+  --bg-tertiary: #2a3942;
+
+  --text-primary: #e9edef;
+  --text-secondary: #aebac1;
+  --text-muted: #8696a0;
+
+  --border: #34434b;
+
+  --message-sent: #005c4b;
+  --message-received: #202c33;
+
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+}

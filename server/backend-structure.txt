@@ -1,0 +1,38 @@
+Folder PATH listing for volume General Files and Skills
+Volume serial number is 000001F1 1255:00E0
+D:\SKILLS\AI AND WEB\WEB\WEB DEVELOPENT NOTES\PROJECTS\LET'S CHAT\SERVER\SRC
+|   app.js
+|   server.js
+|   
++---config
+|       cors.js
+|       database.sql
+|       db.js
+|       env.js
+|       schema.sql
+|       
++---controllers
+|       authController.js
+|       conversationController.js
+|       
++---middleware
+|       auth.js
+|       errorHandler.js
+|       
++---routes
+|       authRoutes.js
+|       conversationRoutes.js
+|       
++---scripts
+|       checkDatabase.js
+|       
++---services
+|       realtime.js
+|       
++---sockets
+|       registerSockets.js
+|       
+\---utils
+        asyncHandler.js
+        tokens.js
+        
