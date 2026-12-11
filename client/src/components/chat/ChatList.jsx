@@ -4,7 +4,7 @@ import { Search } from 'lucide-react'
 import api from '../../services/api'
 import ChatItem from './ChatItem'
 
-function ChatList({ selectedChat, onSelectChat }) {
+function ChatList({ selectedChat, onSelectChat, refreshKey = 0 }) {
   const [conversations, setConversations] = useState([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -36,7 +36,7 @@ function ChatList({ selectedChat, onSelectChat }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [refreshKey])
 
   const filteredChats = useMemo(() => {
     return conversations

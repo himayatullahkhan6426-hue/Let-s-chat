@@ -4,8 +4,7 @@ import {
   Users,
   Settings,
   LogOut,
-  Plus,
-  UserCircle
+  Plus
 } from 'lucide-react'
 
 import { useState } from 'react'
@@ -14,10 +13,43 @@ import { useNavigate } from 'react-router-dom'
 import Avatar from '../common/Avatar'
 import IconButton from '../common/IconButton'
 import ChatList from '../chat/ChatList'
+import NewChatModal from '../chat/NewChatModal'
+import api from '../../services/api'
 
-function Sidebar({ selectedChat, onSelectChat }) {
+function Sidebar({ selectedChat, onSelectChat, onConversationCreated }) {
   const [activeTab, setActiveTab] = useState('chats')
+  const [showNewChat, setShowNewChat] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState('')
   const navigate = useNavigate()
+
+  const handleSelectUser = async (user) => {
+    if (creating) return
+
+    setCreating(true)
+    setError('')
+
+    try {
+      const { data } = await api.post('/conversations/direct', {
+        userId: user.id
+      })
+
+      onConversationCreated(data.conversation)
+      onSelectChat(data.conversation)
+
+      setShowNewChat(false)
+      setActiveTab('chats')
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'Unable to start conversation.'
+      )
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  const openProfile = () => navigate('/profile')
+  const openSettings = () => navigate('/settings')
 
   return (
     <aside className="sidebar">
@@ -33,35 +65,41 @@ function Sidebar({ selectedChat, onSelectChat }) {
         <IconButton
           icon={Plus}
           title="New conversation"
+          onClick={() => {
+            setError('')
+            setShowNewChat(true)
+          }}
         />
       </header>
 
       <div className="sidebar-profile">
-        <Avatar name="Himayat Khan" size={43} online />
 
-        <div className="profile-info">
-          <strong>Himayat Khan</strong>
-          <span>My account</span>
+        <div
+          className="profile-clickable"
+          onClick={openProfile}
+          role="button"
+          tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              openProfile()
+            }
+          }}
+          title="My Profile"
+        >
+          <Avatar name="Himayat Khan" size={43} online />
+
+          <div className="profile-info">
+            <strong>Himayat Khan</strong>
+            <span>My account</span>
+          </div>
         </div>
 
         <IconButton
           icon={Settings}
           title="Settings"
-          onClick={() => navigate('/settings')}
+          onClick={openSettings}
         />
-      </div>
-
-      <div className="sidebar-account-links">
-
-        <button onClick={() => navigate('/profile')}>
-          <UserCircle size={18} />
-          <span>My Profile</span>
-        </button>
-
-        <button onClick={() => navigate('/settings')}>
-          <Settings size={18} />
-          <span>Settings</span>
-        </button>
 
       </div>
 
@@ -87,6 +125,7 @@ function Sidebar({ selectedChat, onSelectChat }) {
         <ChatList
           selectedChat={selectedChat}
           onSelectChat={onSelectChat}
+          refreshKey={selectedChat?.id}
         />
       ) : (
         <div className="sidebar-empty">
@@ -101,13 +140,28 @@ function Sidebar({ selectedChat, onSelectChat }) {
         onClick={() => navigate('/login')}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => {
+        onKeyDown={e => {
           if (e.key === 'Enter') navigate('/login')
         }}
       >
         <LogOut size={18} />
         <span>Logout</span>
       </footer>
+
+      {showNewChat && (
+        <NewChatModal
+          onClose={() => setShowNewChat(false)}
+          onSelectUser={handleSelectUser}
+        />
+      )}
+
+      {error && <div className="new-chat-error">{error}</div>}
+
+      {creating && (
+        <div className="new-chat-message">
+          Starting conversation...
+        </div>
+      )}
 
     </aside>
   )

@@ -6,9 +6,14 @@ import ChatArea from './ChatArea'
 
 function AppLayout() {
   const [selectedChat, setSelectedChat] = useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const handleBack = () => {
     setSelectedChat(null)
+  }
+
+  const handleConversationCreated = () => {
+    setRefreshKey(previous => previous + 1)
   }
 
   return (
@@ -17,6 +22,7 @@ function AppLayout() {
       <Sidebar
         selectedChat={selectedChat}
         onSelectChat={setSelectedChat}
+        onConversationCreated={handleConversationCreated}
       />
 
       <ChatArea
