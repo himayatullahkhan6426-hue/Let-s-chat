@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { User, Mail, Lock, Phone, Eye, EyeOff } from 'lucide-react'
+import { Phone, Lock, Eye, EyeOff } from 'lucide-react'
 
 import AuthLayout from '../components/auth/AuthLayout'
 import { useAuth } from '../context/AuthContext'
@@ -10,13 +10,11 @@ function Register() {
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
   const { register } = useAuth()
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
-    name: '',
-    username: '',
-    email: '',
     phone: '',
     password: '',
     confirmPassword: '',
@@ -50,11 +48,22 @@ function Register() {
 
     setSubmitting(true)
     setMessage('')
+
     try {
-      await register({ displayName: form.name, username: form.username, email: form.email, phone: form.phone, password: form.password })
+      await register({
+        phone: form.phone,
+        password: form.password
+      })
+
       navigate('/', { replace: true })
-    } catch (error) { setMessage(error.response?.data?.message || 'Unable to create your account.') }
-    finally { setSubmitting(false) }
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        'Unable to create your account.'
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -62,51 +71,16 @@ function Register() {
       title="Create Account"
       subtitle="Join Let's Chat and connect with everyone."
     >
-
       <form className="auth-form" onSubmit={handleSubmit}>
-
-        <label>Full Name</label>
-        <div className="auth-input">
-          <User size={19} />
-          <input
-            placeholder="Enter your full name"
-            value={form.name}
-            onChange={e => updateField('name', e.target.value)}
-            required
-          />
-        </div>
-
-        <label>Username</label>
-        <div className="auth-input">
-          <User size={19} />
-          <input
-            placeholder="Choose a username"
-            value={form.username}
-            onChange={e => updateField('username', e.target.value)}
-            required
-          />
-        </div>
-
-        <label>Email Address</label>
-        <div className="auth-input">
-          <Mail size={19} />
-          <input
-            type="email"
-            placeholder="Enter your email"
-            value={form.email}
-            onChange={e => updateField('email', e.target.value)}
-            required
-          />
-        </div>
-
         <label>Phone Number</label>
         <div className="auth-input">
           <Phone size={19} />
           <input
             type="tel"
-            placeholder="Enter your phone number"
+            placeholder="e.g. 03XXXXXXXXX or +923XXXXXXXXX"
             value={form.phone}
             onChange={e => updateField('phone', e.target.value)}
+            required
           />
         </div>
 
@@ -154,17 +128,19 @@ function Register() {
           <p className="auth-message">{message}</p>
         )}
 
-        <button className="auth-submit" type="submit" disabled={submitting}>
+        <button
+          className="auth-submit"
+          type="submit"
+          disabled={submitting}
+        >
           {submitting ? 'Creating account…' : 'Create Account'}
         </button>
-
       </form>
 
       <div className="auth-switch">
         Already have an account?
         <Link to="/login"> Login</Link>
       </div>
-
     </AuthLayout>
   )
 }
