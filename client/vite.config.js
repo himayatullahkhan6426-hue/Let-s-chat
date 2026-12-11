@@ -6,8 +6,19 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   plugins: [
     react(),
+
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
       registerType: 'autoUpdate',
+
+      injectManifest: {
+        globPatterns: [
+          '**/*.{js,css,html,ico,png,svg,webp,woff2}'
+        ]
+      },
+
       manifest: {
         name: "Let's Chat",
         short_name: "Let's Chat",
