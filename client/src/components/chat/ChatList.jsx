@@ -1,10 +1,19 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
+
 import api from '../../services/api'
+import { useAuth } from '../../context/AuthContext'
+import {
+  getConversations,
+  saveConversations
+} from '../../database/localStore'
+
 import ChatItem from './ChatItem'
 
 function ChatList({ selectedChat, onSelectChat, refreshKey = 0 }) {
+  const { user } = useAuth()
+
   const [conversations, setConversations] = useState([])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -12,31 +21,72 @@ function ChatList({ selectedChat, onSelectChat, refreshKey = 0 }) {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (!user?.id) return
+
     let active = true
 
-    const loadConversations = async () => {
+    const initialize = async () => {
       try {
-        const { data } = await api.get('/conversations')
+        const cached = await getConversations(user.id)
 
         if (active) {
-          setConversations(data.conversations || [])
+          setConversations(cached)
+          setLoading(false)
+        }
+      } catch (err) {
+        console.error('Local conversations error:', err)
+      }
+
+      if (!navigator.onLine) {
+        if (active) setLoading(false)
+        return
+      }
+
+      try {
+        const { data } = await api.get('/conversations')
+        const latest = data.conversations || []
+
+        await saveConversations(user.id, latest)
+
+        if (active) {
+          setConversations(latest)
           setError('')
         }
       } catch (err) {
-        if (active) {
-          setError(err.response?.data?.message || 'Unable to load conversations.')
+        console.error('Conversation sync error:', err)
+
+        if (active && conversations.length === 0) {
+          setError('Unable to load conversations.')
         }
       } finally {
         if (active) setLoading(false)
       }
     }
 
-    loadConversations()
+    const handleOnline = async () => {
+      try {
+        const { data } = await api.get('/conversations')
+        const latest = data.conversations || []
+
+        await saveConversations(user.id, latest)
+
+        if (active) {
+          setConversations(latest)
+          setError('')
+        }
+      } catch (err) {
+        console.error('Conversation sync error:', err)
+      }
+    }
+
+    initialize()
+    window.addEventListener('online', handleOnline)
 
     return () => {
       active = false
+      window.removeEventListener('online', handleOnline)
     }
-  }, [refreshKey])
+  }, [user?.id, refreshKey])
 
   const filteredChats = useMemo(() => {
     return conversations
@@ -49,18 +99,27 @@ function ChatList({ selectedChat, onSelectChat, refreshKey = 0 }) {
 
         return {
           ...conversation,
-          name: conversation.title || otherMember?.displayName || otherMember?.username || 'Unknown user',
+          name:
+            conversation.title ||
+            otherMember?.displayName ||
+            otherMember?.username ||
+            'Unknown user',
           avatar: conversation.avatarUrl || otherMember?.avatarUrl,
           online: otherMember?.isOnline || false,
-          lastMessage: conversation.lastMessage?.content || 'No messages yet',
+          lastMessage:
+            conversation.lastMessage?.content || 'No messages yet',
           time: conversation.lastMessage?.createdAt
-            ? new Date(conversation.lastMessage.createdAt).toLocaleTimeString([], {
+            ? new Date(
+                conversation.lastMessage.createdAt
+              ).toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit'
               })
             : '',
           unread: conversation.unreadCount || 0,
-          sent: Boolean(sender && sender.id === conversation.currentUserId),
+          sent: Boolean(
+            sender && sender.id === conversation.currentUserId
+          ),
           pinned: false
         }
       })
@@ -78,7 +137,7 @@ function ChatList({ selectedChat, onSelectChat, refreshKey = 0 }) {
       })
   }, [conversations, search, filter])
 
-  if (loading) {
+  if (loading && conversations.length === 0) {
     return <div className="sidebar-empty">Loading conversations...</div>
   }
 
@@ -107,7 +166,7 @@ function ChatList({ selectedChat, onSelectChat, refreshKey = 0 }) {
       </div>
 
       <div className="chat-list">
-        {error ? (
+        {error && conversations.length === 0 ? (
           <p className="empty-chats">{error}</p>
         ) : filteredChats.length > 0 ? (
           filteredChats.map(chat => (

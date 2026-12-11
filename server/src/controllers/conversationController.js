@@ -162,6 +162,7 @@ function createConversationController({ pool }) {
         `SELECT
           m.id,
           m.conversation_id AS "conversationId",
+          m.client_message_id AS "clientMessageId",
           m.content,
           m.message_type AS "messageType",
           m.reply_to_id AS "replyToId",
@@ -187,11 +188,24 @@ function createConversationController({ pool }) {
 
     sendMessage: async (req, res) => {
       const { conversationId } = req.params
-      const { content, replyToId = null } = req.body
+      const {
+        content,
+        replyToId = null,
+        clientMessageId = null
+      } = req.body
 
       if (!content?.trim() || content.trim().length > 5000) {
         return res.status(400).json({
           message: 'Message must be between 1 and 5000 characters.'
+        })
+      }
+
+      if (
+        clientMessageId &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientMessageId)
+      ) {
+        return res.status(400).json({
+          message: 'Invalid client message ID.'
         })
       }
 
@@ -203,28 +217,80 @@ function createConversationController({ pool }) {
 
       const { rows } = await pool.query(
         `INSERT INTO messages
-          (conversation_id, sender_id, content, reply_to_id)
-         VALUES ($1, $2, $3, $4)
+          (conversation_id, sender_id, content, reply_to_id, client_message_id)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (sender_id, client_message_id)
+         WHERE client_message_id IS NOT NULL
+         DO NOTHING
          RETURNING
           id,
           conversation_id AS "conversationId",
+          client_message_id AS "clientMessageId",
           content,
           message_type AS "messageType",
           created_at AS "createdAt"`,
-        [conversationId, req.auth.sub, content.trim(), replyToId]
+        [
+          conversationId,
+          req.auth.sub,
+          content.trim(),
+          replyToId,
+          clientMessageId
+        ]
       )
+
+      let message = rows[0]
+      let isNewMessage = Boolean(message)
+
+      if (!message && clientMessageId) {
+        const existing = await pool.query(
+          `SELECT
+            id,
+            conversation_id AS "conversationId",
+            client_message_id AS "clientMessageId",
+            content,
+            message_type AS "messageType",
+            created_at AS "createdAt"
+           FROM messages
+           WHERE sender_id = $1
+             AND client_message_id = $2`,
+          [req.auth.sub, clientMessageId]
+        )
+
+        message = existing.rows[0]
+
+        if (!message || message.conversationId !== conversationId) {
+          return res.status(409).json({
+            message: 'This message ID has already been used.'
+          })
+        }
+
+        return res.status(200).json({
+          message: {
+            ...message,
+            sender: { id: req.auth.sub }
+          }
+        })
+      }
+
+      if (!message) {
+        return res.status(500).json({
+          message: 'Unable to save message.'
+        })
+      }
 
       await pool.query(
         'UPDATE conversations SET updated_at = NOW() WHERE id = $1',
         [conversationId]
       )
 
-      const message = {
-        ...rows[0],
+      message = {
+        ...message,
         sender: { id: req.auth.sub }
       }
 
-      emitToConversation(conversationId, 'message:new', message)
+      if (isNewMessage) {
+        emitToConversation(conversationId, 'message:new', message)
+      }
 
       res.status(201).json({ message })
     }

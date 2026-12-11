@@ -1,8 +1,9 @@
 
-import { Check, CheckCheck } from 'lucide-react'
+import { Check, CheckCheck, Clock } from 'lucide-react'
 
 function MessageBubble({ message }) {
   const isSent = message.sender === 'me'
+  const isPending = message.syncStatus === 'pending'
 
   return (
     <div className={`message-row ${isSent ? 'sent' : 'received'}`}>
@@ -14,9 +15,17 @@ function MessageBubble({ message }) {
           <span>{message.time}</span>
 
           {isSent && (
-            message.read
-              ? <CheckCheck size={15} className="read-check" />
-              : <Check size={15} />
+            isPending ? (
+              <Clock
+                size={14}
+                className="pending-check"
+                title="Waiting to send"
+              />
+            ) : message.read ? (
+              <CheckCheck size={15} className="read-check" />
+            ) : (
+              <Check size={15} />
+            )
           )}
         </div>
 

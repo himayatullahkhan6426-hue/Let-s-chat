@@ -1047,3 +1047,18 @@
 .sidebar-account-links {
   display: none !important;
 }
+
+
+
+
+.pending-check {
+  color: #f59e0b;
+  opacity: 0.9;
+}
+
+.message-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
