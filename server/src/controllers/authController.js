@@ -204,6 +204,46 @@ function createAuthController({ pool, env }) {
         user: publicUser(rows[0])
       })
     },
+
+    // SEARCH USERS
+    searchUsers: async (req, res) => {
+      const query = String(req.query.q || '').trim()
+
+      if (query.length < 2) {
+        return res.json({ users: [] })
+      }
+
+      const search = `%${query.replace(/[%_\\]/g, '\\$&')}%`
+
+      const { rows } = await pool.query(
+        `SELECT id, username, display_name, phone, about, avatar_url, is_online, last_seen_at
+         FROM users
+         WHERE id != $1
+         AND (
+           username ILIKE $2
+           OR display_name ILIKE $2
+           OR phone LIKE $3
+         )
+         ORDER BY
+           CASE WHEN username ILIKE $2 THEN 0 ELSE 1 END,
+           display_name ASC NULLS LAST
+         LIMIT 20`,
+        [req.auth.sub, search, `${query}%`]
+      )
+
+      res.json({
+        users: rows.map((user) => ({
+          id: user.id,
+          username: user.username,
+          displayName: user.display_name,
+          phone: user.phone,
+          about: user.about,
+          avatarUrl: user.avatar_url,
+          isOnline: user.is_online,
+          lastSeenAt: user.last_seen_at
+        }))
+      })
+    },
   }
 }
 
